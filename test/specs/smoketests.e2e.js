@@ -90,8 +90,10 @@ describe('Admin UI smoke tests @smoketest', () => {
         await expect(SearchPage.firstResultLink).toExist()
         await SearchPage.firstResultLink.click()
 
-        await expect(RecordPage.unavailableBanner).not.toExist()
+        // The document first: it waits for the record page to load. The
+        // banner check alone would pass at once on the results page.
         await expect(RecordPage.document).toBeDisplayed()
+        await expect(RecordPage.unavailableBanner).not.toExist()
         opened.push(recordType.text)
       })
     }
@@ -115,8 +117,9 @@ describe('Admin UI smoke tests @smoketest', () => {
       await expect(WorkItemsPage.firstWorkItemLink).toExist()
       await WorkItemsPage.firstWorkItemLink.click()
 
-      await expect(RecordPage.unavailableBanner).not.toExist()
+      // As above: wait for the record page before checking for the banner.
       await expect(RecordPage.document).toBeDisplayed()
+      await expect(RecordPage.unavailableBanner).not.toExist()
     })
   })
 

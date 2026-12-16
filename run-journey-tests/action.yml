@@ -46,8 +46,10 @@ runs:
           # --exit-code: 0 when the branch exists, 2 when it doesn't. Anything
           # else (network, auth) is a failure, never "no branch": that would
           # run against the published image and pass against the wrong build.
+          # The full ref, because a bare name also matches the end of another
+          # branch's name (foo matches x/foo), which clone --branch then can't find.
           local status=0
-          git ls-remote --exit-code --heads "https://github.com/DEFRA/${repo}.git" "$HEAD_REF" > /dev/null || status=$?
+          git ls-remote --exit-code --heads "https://github.com/DEFRA/${repo}.git" "refs/heads/${HEAD_REF}" > /dev/null || status=$?
           if [ "$status" -eq 0 ]; then
             git clone --quiet --depth 1 --branch "$HEAD_REF" "https://github.com/DEFRA/${repo}.git" "build/${repo}"
             local tag

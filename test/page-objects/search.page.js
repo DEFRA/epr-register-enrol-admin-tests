@@ -37,6 +37,11 @@ class SearchPage extends Page {
     return $('[data-testid="results-heading"]')
   }
 
+  // The results table: rendered only when the search returned records.
+  get resultsTable() {
+    return $('[data-testid="results"]')
+  }
+
   get firstResultLink() {
     return $('[data-testid="results"] [data-testid="record-link"]')
   }

@@ -1,5 +1,7 @@
 import allure from 'allure-commandline'
 
+import { chromedriverPort } from './chromedriver.js'
+
 const oneMinute = 60 * 1000
 
 export const config = {
@@ -20,10 +22,8 @@ export const config = {
 
   // Connection to remote chromedriver
   hostname: process.env.CHROMEDRIVER_URL || '127.0.0.1',
-  // A number: WebdriverIO refuses a string port, and env vars are strings.
-  // Set CHROMEDRIVER_PORT when compose publishes selenium-chrome on another
-  // host port (SELENIUM_PORT, compose.yml).
-  port: Number.parseInt(process.env.CHROMEDRIVER_PORT, 10) || 4444,
+  // A number, as WebdriverIO requires (chromedriver.js).
+  port: chromedriverPort(process.env.CHROMEDRIVER_PORT),
 
   // Tests to run
   specs: ['./test/specs/**/*.js'],

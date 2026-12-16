@@ -1,6 +1,7 @@
 import fs from 'node:fs'
 
 import { adminBaseUrl } from './cdp-environment.js'
+import { chromedriverPort } from './chromedriver.js'
 
 const oneMinute = 60 * 1000
 
@@ -20,8 +21,8 @@ export const config = {
 
   // Connection to remote chromedriver
   hostname: process.env.CHROMEDRIVER_URL || '127.0.0.1',
-  // A number: WebdriverIO refuses a string port, and env vars are strings.
-  port: Number.parseInt(process.env.CHROMEDRIVER_PORT, 10) || 4444,
+  // A number, as WebdriverIO requires (chromedriver.js).
+  port: chromedriverPort(process.env.CHROMEDRIVER_PORT),
 
   // Tests to run
   specs: ['./test/specs/**/*.js'],

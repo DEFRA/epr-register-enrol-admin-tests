@@ -9,6 +9,11 @@ class WorkItemsPage extends Page {
     return $('[data-testid="results-heading"]')
   }
 
+  // The results table: rendered only when there are work items to list.
+  get resultsTable() {
+    return $('[data-testid="results"]')
+  }
+
   get firstWorkItemLink() {
     return $('[data-testid="results"] [data-testid="work-item-id"]')
   }

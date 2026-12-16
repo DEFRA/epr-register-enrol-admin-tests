@@ -18,7 +18,7 @@ runs:
   steps:
     - name: Checkout this repo if not called from a pull request here
       if: inputs.journey-test-pr == 'false'
-      uses: actions/checkout@v6
+      uses: actions/checkout@v7
       with:
         repository: DEFRA/epr-register-enrol-admin-tests
         ref: ${{ inputs.branch }}
@@ -57,7 +57,7 @@ runs:
         build epr-register-enrol-backend backend
         build epr-register-enrol-management-be management-be
 
-    - uses: actions/setup-node@v6
+    - uses: actions/setup-node@v7
       with:
         node-version-file: .nvmrc
         cache: npm

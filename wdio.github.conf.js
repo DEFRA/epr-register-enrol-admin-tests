@@ -1,5 +1,7 @@
 import allure from 'allure-commandline'
 
+import { chromedriverPort } from './chromedriver.js'
+
 const oneMinute = 60 * 1000
 
 export const config = {
@@ -14,17 +16,24 @@ export const config = {
   // with `/`, the base url gets prepended, not including the path portion of your baseUrl.
   // If your `url` parameter starts without a scheme or `/` (like `some/path`), the base url
   // gets prepended directly.
-  baseUrl: `http://localhost:3000`,
+  // The browser runs in the compose stack's selenium-chrome container, so it
+  // reaches the Admin UI (and the Entra stub it redirects to) by service name.
+  baseUrl: 'http://epr-register-enrol-admin:3000',
 
   // Connection to remote chromedriver
   hostname: process.env.CHROMEDRIVER_URL || '127.0.0.1',
-  port: process.env.CHROMEDRIVER_PORT || 4444,
+  // A number, as WebdriverIO requires (chromedriver.js).
+  port: chromedriverPort(process.env.CHROMEDRIVER_PORT),
 
   // Tests to run
   specs: ['./test/specs/**/*.js'],
   // Tests to exclude
   exclude: [],
   maxInstances: 1,
+  // No Xvfb: the browser is remote (selenium-chrome container), so a virtual
+  // display does nothing, and wrapping the worker in xvfb-run broke its IPC
+  // on GitHub's runners (write EINVAL).
+  autoXvfb: false,
 
   capabilities: [
     {

@@ -6,10 +6,12 @@ on:
       - main
     types:
       - opened
-      - edited
       - reopened
       - synchronize
       - ready_for_review
+
+permissions:
+  contents: read
 
 jobs:
   cdp-workflows:
@@ -17,10 +19,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       - name: Test code and Create Test Coverage Reports
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
           cache: npm
@@ -28,9 +32,15 @@ jobs:
       - run: npm run format:check
       - run: npm run lint
 
-# Uncomment this to run the tests in your test suite
-#  tests:
-#    name: Run Journey Tests
-#    runs-on: ubuntu-latest
-#    steps:
-#      - uses: DEFRA/cdp-node-journey-test-suite-template/run-journey-tests@main
+  tests:
+    name: Run Journey Tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Run the smoke tests
+        uses: ./run-journey-tests
+        with:
+          journey-test-pr: true

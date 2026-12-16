@@ -250,12 +250,8 @@ export const config = {
    * @param error
    */
   afterTest: async function (test, context, { error }) {
-    await browser.takeScreenshot()
-
     if (error) {
-      browser.executeScript(
-        'browserstack_executor: {"action": "setSessionStatus", "arguments": {"status":"failed","reason": "At least 1 assertion failed"}}'
-      )
+      await browser.takeScreenshot()
     }
   },
 

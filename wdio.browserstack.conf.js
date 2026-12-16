@@ -1,4 +1,5 @@
 import fs from 'node:fs'
+import { adminBaseUrl } from './cdp-environment.js'
 
 /**
  * Proxy enabled using NODE_USE_ENV_PROXY=1
@@ -19,7 +20,7 @@ export const config = {
   // with `/`, the base url gets prepended, not including the path portion of your baseUrl.
   // If your `url` parameter starts without a scheme or `/` (like `some/path`), the base url
   // gets prepended directly.
-  baseUrl: `https://epr-register-enrol-admin-tests.${process.env.ENVIRONMENT}.cdp-int.defra.cloud`,
+  baseUrl: adminBaseUrl(process.env.ENVIRONMENT),
 
   // You will need to provide your own BrowserStack credentials.
   // These should be added as secrets to the test suite.
@@ -31,6 +32,10 @@ export const config = {
   // Tests to exclude
   exclude: [],
   maxInstances: 1,
+  // No Xvfb: the browser is remote (BrowserStack), so a virtual
+  // display does nothing, and wrapping the worker in xvfb-run broke its IPC
+  // on GitHub's runners (write EINVAL).
+  autoXvfb: false,
 
   commonCapabilities: {
     'bstack:options': {

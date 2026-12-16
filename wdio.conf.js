@@ -1,5 +1,8 @@
 import fs from 'node:fs'
 
+import { adminBaseUrl } from './cdp-environment.js'
+import { chromedriverPort } from './chromedriver.js'
+
 const oneMinute = 60 * 1000
 
 export const config = {
@@ -14,17 +17,22 @@ export const config = {
   // with `/`, the base url gets prepended, not including the path portion of your baseUrl.
   // If your `url` parameter starts without a scheme or `/` (like `some/path`), the base url
   // gets prepended directly.
-  baseUrl: `https://epr-register-enrol-admin-tests.${process.env.ENVIRONMENT}.cdp-int.defra.cloud`,
+  baseUrl: adminBaseUrl(process.env.ENVIRONMENT),
 
   // Connection to remote chromedriver
   hostname: process.env.CHROMEDRIVER_URL || '127.0.0.1',
-  port: process.env.CHROMEDRIVER_PORT || 4444,
+  // A number, as WebdriverIO requires (chromedriver.js).
+  port: chromedriverPort(process.env.CHROMEDRIVER_PORT),
 
   // Tests to run
   specs: ['./test/specs/**/*.js'],
   // Tests to exclude
   exclude: [],
   maxInstances: 1,
+  // No Xvfb: the browser is remote (Portal's chromedriver), so a virtual
+  // display does nothing, and wrapping the worker in xvfb-run broke its IPC
+  // on GitHub's runners (write EINVAL).
+  autoXvfb: false,
 
   capabilities: [
     {

@@ -1,53 +1,115 @@
-name: Run Journey Tests on GitHub
+name: Run the Admin UI smoke tests on GitHub
+description: Runs this suite against the compose stack (compose.yml), building each service from a branch of the same name when this is a pull request here.
 
 inputs:
-  example-node-backend:
+  branch:
+    description: Branch of this repo to run, when not called from a pull request here
     required: false
+    default: main
     type: string
-  example-node-frontend:
+  journey-test-pr:
+    description: Is this action being run from a pull request in this repo?
     required: false
+    default: 'false'
     type: string
 
 runs:
-  using: "composite"
+  using: 'composite'
   steps:
-    - uses: actions/checkout@v4
+    - name: Checkout this repo if not called from a pull request here
+      if: inputs.journey-test-pr == 'false'
+      uses: actions/checkout@v7
       with:
-        repository: DEFRA/cdp-node-journey-test-suite-template
+        repository: DEFRA/epr-register-enrol-admin-tests
+        ref: ${{ inputs.branch }}
+        persist-credentials: false
 
-    - name: Docker Login
-      uses: DEFRA/cdp-build-action/docker-login@main
+    - name: Set up Docker Buildx
+      if: inputs.journey-test-pr != 'false'
+      uses: docker/setup-buildx-action@v3
 
-    - uses: actions/setup-node@v4
+    # A pull request here runs against each service's branch of the same name,
+    # built from source, when there is one, so a change to this suite and the
+    # service change it tests can be checked together. Otherwise each service
+    # is its published image. github.head_ref is chosen by the pull request's
+    # author, so it is passed through the environment, never interpolated into
+    # the script, where a crafted name would run as shell.
+    - name: Build services from matching branches
+      if: inputs.journey-test-pr != 'false'
+      id: images
+      shell: bash
+      env:
+        HEAD_REF: ${{ github.head_ref }}
+      run: |
+        build() {
+          local repo="$1" output="$2"
+          # --exit-code: 0 when the branch exists, 2 when it doesn't. Anything
+          # else (network, auth) is a failure, never "no branch": that would
+          # run against the published image and pass against the wrong build.
+          # The full ref, because a bare name also matches the end of another
+          # branch's name (foo matches x/foo), which clone --branch then can't find.
+          local status=0
+          git ls-remote --exit-code --heads "https://github.com/DEFRA/${repo}.git" "refs/heads/${HEAD_REF}" > /dev/null || status=$?
+          if [ "$status" -eq 0 ]; then
+            git clone --quiet --depth 1 --branch "$HEAD_REF" "https://github.com/DEFRA/${repo}.git" "build/${repo}"
+            local tag
+            tag=$(git -C "build/${repo}" rev-parse --short HEAD)
+            docker buildx build --load -t "defradigital/${repo}:${tag}" "build/${repo}"
+            echo "${output}=${tag}" >> "$GITHUB_OUTPUT"
+            echo "::notice::Built ${repo} from its branch ${HEAD_REF}"
+          elif [ "$status" -eq 2 ]; then
+            echo "::notice::No ${repo} branch ${HEAD_REF}: using its published image"
+          else
+            echo "::error::Could not check DEFRA/${repo} for a branch ${HEAD_REF}: git ls-remote exited ${status}"
+            exit 1
+          fi
+        }
+        build epr-register-enrol-admin admin-ui
+        build epr-register-enrol-backend backend
+        build epr-register-enrol-management-be management-be
+
+    - uses: actions/setup-node@v7
       with:
         node-version-file: .nvmrc
         cache: npm
-    - name: Setup the tests
-      run: npm i
+
+    # --ignore-scripts: the repo's .npmrc already sets ignore-scripts=true;
+    # this makes it explicit where dependencies are installed.
+    - name: Install test dependencies
+      run: npm ci --ignore-scripts
       shell: bash
+
     - name: Start docker compose
       shell: bash
-      run: |
-          CDP_EXAMPLE_NODE_FRONTEND=${{inputs.example-node-frontend}} \
-          CDP_EXAMPLE_NODE_BACKEND=${{inputs.example-node-backend}} \
-          docker compose up --wait-timeout 300 -d --quiet-pull
+      env:
+        ADMIN_UI: ${{ steps.images.outputs.admin-ui || 'latest' }}
+        BACKEND: ${{ steps.images.outputs.backend || 'latest' }}
+        MANAGEMENT_BE: ${{ steps.images.outputs.management-be || 'latest' }}
+      run: docker compose up --wait --wait-timeout 300 -d --quiet-pull
+
     - name: Run the tests
       shell: bash
-      run: |
-        npm run test:github
-        npm run report
-    - name: debug
+      run: npm run test:github
+
+    - name: Generate the report
       if: always()
+      shell: bash
+      run: npm run report
+
+    - name: Collect logs
+      if: always()
+      shell: bash
       run: |
         docker compose logs > logs.txt
         docker ps
-      shell: bash
+
     - name: Upload allure report
       if: always()
       uses: actions/upload-artifact@v4
       with:
         name: allure-report
         path: ./allure-report
+
     - name: Upload docker compose logs
       if: always()
       uses: actions/upload-artifact@v4

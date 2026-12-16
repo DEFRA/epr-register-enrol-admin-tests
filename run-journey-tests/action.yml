@@ -22,6 +22,7 @@ runs:
       with:
         repository: DEFRA/epr-register-enrol-admin-tests
         ref: ${{ inputs.branch }}
+        persist-credentials: false
 
     - name: Set up Docker Buildx
       if: inputs.journey-test-pr != 'false'
@@ -42,15 +43,23 @@ runs:
       run: |
         build() {
           local repo="$1" output="$2"
-          if git ls-remote --exit-code --heads "https://github.com/DEFRA/${repo}.git" "$HEAD_REF" > /dev/null; then
+          # --exit-code: 0 when the branch exists, 2 when it doesn't. Anything
+          # else (network, auth) is a failure, never "no branch": that would
+          # run against the published image and pass against the wrong build.
+          local status=0
+          git ls-remote --exit-code --heads "https://github.com/DEFRA/${repo}.git" "$HEAD_REF" > /dev/null || status=$?
+          if [ "$status" -eq 0 ]; then
             git clone --quiet --depth 1 --branch "$HEAD_REF" "https://github.com/DEFRA/${repo}.git" "build/${repo}"
             local tag
             tag=$(git -C "build/${repo}" rev-parse --short HEAD)
             docker buildx build --load -t "defradigital/${repo}:${tag}" "build/${repo}"
             echo "${output}=${tag}" >> "$GITHUB_OUTPUT"
             echo "::notice::Built ${repo} from its branch ${HEAD_REF}"
-          else
+          elif [ "$status" -eq 2 ]; then
             echo "::notice::No ${repo} branch ${HEAD_REF}: using its published image"
+          else
+            echo "::error::Could not check DEFRA/${repo} for a branch ${HEAD_REF}: git ls-remote exited ${status}"
+            exit 1
           fi
         }
         build epr-register-enrol-admin admin-ui

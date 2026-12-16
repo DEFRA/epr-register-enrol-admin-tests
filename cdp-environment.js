@@ -4,7 +4,7 @@
  * signs in through the Defra Dev tenant and prod through Defra's own, so the
  * suite can't sign in there, and both are out of scope.
  */
-export const SUPPORTED_ENVIRONMENTS = ['dev', 'test']
+const SUPPORTED_ENVIRONMENTS = ['dev', 'test']
 
 /**
  * The Admin UI's URL in the CDP environment the Portal runs the suite in,

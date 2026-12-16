@@ -33,7 +33,7 @@ describe('Admin UI smoke tests @smoketest', () => {
 
   // AC02. All eight record types the search offers, not only the six the
   // ticket names: Migration conflicts and Payments read
-  // epr-register-enrol-backend too (Tom's decision, 2026-12-16).
+  // epr-register-enrol-backend too (RA-888 scope, agreed 2026-12-16).
   describe('Both backends answer', () => {
     before(async () => {
       await signInAs(SUPPORT_USER)
@@ -64,8 +64,8 @@ describe('Admin UI smoke tests @smoketest', () => {
   })
 
   // AC03. The first result of every record type whose search returns any; a
-  // type whose search shows no results table is skipped. It fails only if no
-  // type returned any result at all (Tom's decision, 2026-12-16), as then
+  // type whose search finds no records is skipped. It fails only if no type
+  // returned any result at all (RA-888 scope, agreed 2026-12-16), as then
   // nothing proved a record opens.
   describe('A record opens', () => {
     const opened = []
@@ -80,12 +80,13 @@ describe('Admin UI smoke tests @smoketest', () => {
         await SearchPage.open(recordType)
         await expect(SearchPage.resultsHeading).toBeDisplayed()
 
-        // The Admin UI renders the results table only when the search
-        // returned records, so its absence is what makes a type skip. A table
-        // with no link to its first record is a fault, not a skip.
-        if (!(await SearchPage.resultsTable.isExisting())) {
+        // Skipped only when the backend says there are no records. Any
+        // records, and the table must list them with a link to the first: a
+        // missing table or link is a fault, not a reason to skip.
+        if ((await SearchPage.resultCount()) === 0) {
           this.skip()
         }
+        await expect(SearchPage.resultsTable).toExist()
         await expect(SearchPage.firstResultLink).toExist()
         await SearchPage.firstResultLink.click()
 
@@ -106,10 +107,11 @@ describe('Admin UI smoke tests @smoketest', () => {
       await WorkItemsPage.open()
       await expect(WorkItemsPage.resultsHeading).toBeDisplayed()
 
-      // As for a search: skipped only when there is no results table.
-      if (!(await WorkItemsPage.resultsTable.isExisting())) {
+      // As for a search: skipped only when management-be says there are none.
+      if ((await WorkItemsPage.resultCount()) === 0) {
         this.skip()
       }
+      await expect(WorkItemsPage.resultsTable).toExist()
       await expect(WorkItemsPage.firstWorkItemLink).toExist()
       await WorkItemsPage.firstWorkItemLink.click()
 

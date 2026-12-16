@@ -1,19 +1,9 @@
 import { $ } from '@wdio/globals'
 
-import { Page } from '#page-objects/page'
+import { ResultsPage } from '#page-objects/results.page'
 
 /** The work items page (/work-items, routes/work-items/index.njk). */
-class WorkItemsPage extends Page {
-  // "{n} work items": shown only when management-be answered.
-  get resultsHeading() {
-    return $('[data-testid="results-heading"]')
-  }
-
-  // The results table: rendered only when there are work items to list.
-  get resultsTable() {
-    return $('[data-testid="results"]')
-  }
-
+class WorkItemsPage extends ResultsPage {
   get firstWorkItemLink() {
     return $('[data-testid="results"] [data-testid="work-item-id"]')
   }

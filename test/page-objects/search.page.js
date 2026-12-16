@@ -1,6 +1,6 @@
 import { $, $$ } from '@wdio/globals'
 
-import { Page } from '#page-objects/page'
+import { ResultsPage } from '#page-objects/results.page'
 
 /**
  * The search page's record types, as the Admin UI's RECORD_TYPES
@@ -27,19 +27,9 @@ export const RECORD_TYPES = [
 ]
 
 /** The search page (/search, routes/search/index.njk). */
-class SearchPage extends Page {
+class SearchPage extends ResultsPage {
   get recordTypeOptions() {
     return $$('select#type option')
-  }
-
-  // "{n} {records}": shown only when the backend answered the search.
-  get resultsHeading() {
-    return $('[data-testid="results-heading"]')
-  }
-
-  // The results table: rendered only when the search returned records.
-  get resultsTable() {
-    return $('[data-testid="results"]')
   }
 
   get firstResultLink() {

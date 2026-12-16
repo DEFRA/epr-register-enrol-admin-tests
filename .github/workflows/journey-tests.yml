@@ -5,6 +5,9 @@ name: Run Journey Tests on GitHub
 on:
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   build:
     name: Run Journey Tests
@@ -12,6 +15,8 @@ jobs:
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - name: Run the smoke tests
         uses: ./run-journey-tests
         with:

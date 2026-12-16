@@ -30,6 +30,7 @@
   "author": "Defra DDTS",
   "license": "OGL-UK-3.0",
   "dependencies": {
+    "@axe-core/webdriverio": "4.14.1",
     "@wdio/allure-reporter": "9.31.2",
     "@wdio/browserstack-service": "9.35.0",
     "@wdio/cli": "9.31.2",

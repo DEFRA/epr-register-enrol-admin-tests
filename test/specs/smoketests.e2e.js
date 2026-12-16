@@ -4,6 +4,7 @@ import AccessDeniedPage from '#page-objects/access-denied.page'
 import RecordPage from '#page-objects/record.page'
 import SearchPage, { RECORD_TYPES } from '#page-objects/search.page'
 import WorkItemsPage from '#page-objects/work-items.page'
+import { openFirstRecord, openFirstWorkItem } from '#support/open-first-record'
 import { signInAs } from '#support/sign-in'
 import { NO_ROLE_USER, SUPPORT_USER } from '#support/users'
 
@@ -77,22 +78,10 @@ describe('Admin UI smoke tests @smoketest', () => {
 
     for (const recordType of RECORD_TYPES) {
       it(`opens the first ${recordType.text} result, when the search returns any, with no "unavailable" banner @smoketest`, async function () {
-        await SearchPage.open(recordType)
-        await expect(SearchPage.resultsHeading).toBeDisplayed()
-
-        // Skipped only when the backend says there are no records. Any
-        // records, and the table must list them with a link to the first: a
-        // missing table or link is a fault, not a reason to skip.
-        if ((await SearchPage.resultCount()) === 0) {
+        // Skipped only when the backend says there are no records.
+        if (!(await openFirstRecord(recordType))) {
           this.skip()
         }
-        await expect(SearchPage.resultsTable).toExist()
-        await expect(SearchPage.firstResultLink).toExist()
-        await SearchPage.firstResultLink.click()
-
-        // The document first: it waits for the record page to load. The
-        // banner check alone would pass at once on the results page.
-        await expect(RecordPage.document).toBeDisplayed()
         await expect(RecordPage.unavailableBanner).not.toExist()
         opened.push(recordType.text)
       })
@@ -106,19 +95,10 @@ describe('Admin UI smoke tests @smoketest', () => {
     // result. Opening one proves management-be answers for a single record
     // too, not only for the list.
     it('opens the first work item, when there is any, with no "unavailable" banner @smoketest', async function () {
-      await WorkItemsPage.open()
-      await expect(WorkItemsPage.resultsHeading).toBeDisplayed()
-
       // As for a search: skipped only when management-be says there are none.
-      if ((await WorkItemsPage.resultCount()) === 0) {
+      if (!(await openFirstWorkItem())) {
         this.skip()
       }
-      await expect(WorkItemsPage.resultsTable).toExist()
-      await expect(WorkItemsPage.firstWorkItemLink).toExist()
-      await WorkItemsPage.firstWorkItemLink.click()
-
-      // As above: wait for the record page before checking for the banner.
-      await expect(RecordPage.document).toBeDisplayed()
       await expect(RecordPage.unavailableBanner).not.toExist()
     })
   })

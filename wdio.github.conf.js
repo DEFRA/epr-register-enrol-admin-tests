@@ -30,6 +30,10 @@ export const config = {
   // Tests to exclude
   exclude: [],
   maxInstances: 1,
+  // No Xvfb: the browser is remote (selenium-chrome container), so a virtual
+  // display does nothing, and wrapping the worker in xvfb-run broke its IPC
+  // on GitHub's runners (write EINVAL).
+  autoXvfb: false,
 
   capabilities: [
     {

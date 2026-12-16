@@ -1,5 +1,7 @@
 import fs from 'node:fs'
 
+import { adminBaseUrl } from './cdp-environment.js'
+
 const oneMinute = 60 * 1000
 
 export const config = {
@@ -14,11 +16,12 @@ export const config = {
   // with `/`, the base url gets prepended, not including the path portion of your baseUrl.
   // If your `url` parameter starts without a scheme or `/` (like `some/path`), the base url
   // gets prepended directly.
-  baseUrl: `https://epr-register-enrol-admin-tests.${process.env.ENVIRONMENT}.cdp-int.defra.cloud`,
+  baseUrl: adminBaseUrl(process.env.ENVIRONMENT),
 
   // Connection to remote chromedriver
   hostname: process.env.CHROMEDRIVER_URL || '127.0.0.1',
-  port: process.env.CHROMEDRIVER_PORT || 4444,
+  // A number: WebdriverIO refuses a string port, and env vars are strings.
+  port: Number.parseInt(process.env.CHROMEDRIVER_PORT, 10) || 4444,
 
   // Tests to run
   specs: ['./test/specs/**/*.js'],

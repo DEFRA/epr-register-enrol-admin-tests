@@ -1,15 +1,18 @@
 name: Run Journey Tests on GitHub
 
-permissions:
-  checks: write
-  pull-requests: write
-
+# Runs the smoke tests against the compose stack, with each service's
+# published image, from the branch it is started on.
 on:
   workflow_dispatch:
-  workflow_call:
+
 jobs:
   build:
     name: Run Journey Tests
     runs-on: ubuntu-latest
     steps:
-      - uses: DEFRA/cdp-node-journey-test-suite-template/run-journey-tests@main
+      - name: Checkout code
+        uses: actions/checkout@v4
+      - name: Run the smoke tests
+        uses: ./run-journey-tests
+        with:
+          branch: ${{ github.ref_name }}

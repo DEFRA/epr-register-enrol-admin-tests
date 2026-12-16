@@ -14,11 +14,16 @@ export const config = {
   // with `/`, the base url gets prepended, not including the path portion of your baseUrl.
   // If your `url` parameter starts without a scheme or `/` (like `some/path`), the base url
   // gets prepended directly.
-  baseUrl: `http://localhost:3000`,
+  // The browser runs in the compose stack's selenium-chrome container, so it
+  // reaches the Admin UI (and the Entra stub it redirects to) by service name.
+  baseUrl: 'http://epr-register-enrol-admin:3000',
 
   // Connection to remote chromedriver
   hostname: process.env.CHROMEDRIVER_URL || '127.0.0.1',
-  port: process.env.CHROMEDRIVER_PORT || 4444,
+  // A number: WebdriverIO refuses a string port, and env vars are strings.
+  // Set CHROMEDRIVER_PORT when compose publishes selenium-chrome on another
+  // host port (SELENIUM_PORT, compose.yml).
+  port: Number.parseInt(process.env.CHROMEDRIVER_PORT, 10) || 4444,
 
   // Tests to run
   specs: ['./test/specs/**/*.js'],

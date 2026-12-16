@@ -4,7 +4,7 @@
     "baseUrl": "./",
     "paths": {
       "#page-objects/*": ["./test/page-objects/*"],
-      "#components/*": ["./test/components/*"]
+      "#support/*": ["./test/support/*"]
     }
   },
   "exclude": ["node_modules", "build", "docker"]

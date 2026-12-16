@@ -1,108 +1,149 @@
 ################################################################################
-# Docker Compose file for starting up the service for testing in GitHub workflow
-# This template provides comparable infrastructure to the real environment.
-#   - mongodb
-#   - redis
-#   - localstack (s3, sqs, sns)
+# The stack the smoke tests run against on GitHub and locally
+# (`npm run test:github`): the Admin UI, the Entra stub it signs in through,
+# and the two backends it reads, with what they need.
 #
-# Both mongo and localstack have init scripts included for setting up resources
-# on startup. These scripts are in docker/scripts.
+# It mirrors CDP test, so a test behaves the same here as there:
+#   - every service runs with its deployed settings (ENVIRONMENT=test, not
+#     Development), from its published image unless a tag is given;
+#   - every call the Admin UI makes to a backend is signed with the shared
+#     secret that backend checks (docker/config/*.env), so a wrong secret or
+#     URL shows the "unavailable" banner here as it would after a deploy;
+#   - the data is what CDP test seeds: epr-register-enrol-backend's fixed test
+#     accreditations (TestData__SeedOnStartup, RA-646) and management-be's
+#     `e2e-` test organisations' work items (TestOrganisations__Enabled).
 #
-# It also includes a selenium-chrome container for running the browser headless.
+# The browser runs in selenium-chrome, inside the stack, so it reaches the
+# Admin UI and the Entra stub by their service names, and the Admin UI's
+# sign-in callback and the stub's own URLs use those names too.
 #
-# The services being tested can either be started up here using the latest
-# builds from dockerhub.
-# In the example each service has a .env config file in docker/config/
-# Services can reference each other by their container names.
-# e.g. http://cdp-example-node-backend:3001/
-#
+# Image tags: ADMIN_UI, ENTRA_STUB, BACKEND and MANAGEMENT_BE (default
+# latest). Host port: SELENIUM_PORT (default 4444), the only one published;
+# set CHROMEDRIVER_PORT to the same when running the tests.
 ################################################################################
 services:
-
-################################################################################
-# Headless browser, used by the test suite to actually run the tests against the
-# containers.
+  ################################################################################
+  # Headless browser, used by the test suite to run the tests against the
+  # containers.
   selenium-chrome:
     image: selenium/standalone-chrome:123.0
+    shm_size: 2g
     ports:
-      - 4444:4444
+      - ${SELENIUM_PORT:-4444}:4444
 
-################################################################################
+  ################################################################################
+  # A single-node replica set, as CDP's Mongo is: both backends write with
+  # multi-document transactions (epr-register-enrol-backend's
+  # DomainModel__DualWrite, management-be's submissions). The healthcheck
+  # initiates it on first run and is a no-op afterwards. The set name comes
+  # from a config file, not --replSet, as in epr-register-enrol-mgmt-tests.
   mongodb:
     image: mongo:6
-    volumes:
-      - ./docker/scripts/mongodb:/docker-entrypoint-initdb.d
+    command: ['--config', '/etc/mongod-replica-set.conf', '--bind_ip_all']
+    configs:
+      - source: mongod-replica-set
+        target: /etc/mongod-replica-set.conf
     healthcheck:
-      test: ["CMD", "mongosh", "--eval", "db.hello().ok"]
+      test: >
+        mongosh --quiet --eval "try { rs.status().ok } catch (e) { rs.initiate({ _id: 'rs0', members: [{ _id: 0, host: 'mongodb:27017' }] }).ok }"
       interval: 5s
+      timeout: 10s
       start_period: 5s
-      retries: 3
-################################################################################
-  localstack:
-    image: localstack/localstack:3.2.0
-    environment:
-      - LOCALSTACK_HOST=127.0.0.1
-      - SERVICES=s3,sqs,sns,dynamodb
-      - LS_LOG=WARN
-    env_file:
-      - ./docker/config/defaults.env
-    volumes:
-      - ./docker/scripts/localstack:/etc/localstack/init/ready.d
-    healthcheck:
-      test: ["CMD", "curl", "localhost:4566"]
-      interval: 5s
-      start_period: 5s
-      retries: 3
+      retries: 20
 
-################################################################################
+  ################################################################################
+  # The Admin UI's session cache.
   redis:
     image: redis:7
     restart: always
     healthcheck:
-      test: [ "CMD", "redis-cli", "PING" ]
+      test: ['CMD', 'redis-cli', 'PING']
       interval: 5s
       start_period: 2s
       retries: 5
 
+  ################################################################################
+  # The Admin UI's searches, records and payments.
+  epr-register-enrol-backend:
+    image: defradigital/epr-register-enrol-backend:${BACKEND:-latest}
+    env_file:
+      - ./docker/config/defaults.env
+      - ./docker/config/backend.env
+    depends_on:
+      mongodb:
+        condition: service_healthy
+    healthcheck:
+      test: ['CMD', 'curl', '-f', 'http://localhost:8080/health']
+      interval: 5s
+      start_period: 20s
+      retries: 10
+
+  ################################################################################
+  # The Admin UI's work items.
+  epr-register-enrol-management-be:
+    image: defradigital/epr-register-enrol-management-be:${MANAGEMENT_BE:-latest}
+    env_file:
+      - ./docker/config/defaults.env
+      - ./docker/config/management-be.env
+    depends_on:
+      mongodb:
+        condition: service_healthy
+    healthcheck:
+      test: ['CMD', 'curl', '-f', 'http://localhost:8085/health']
+      interval: 5s
+      start_period: 10s
+      retries: 10
+
+  ################################################################################
+  # Stands in for Entra ID, as it does for the Admin UI in CDP dev and test.
+  # The browser and the Admin UI both reach it by its service name, so its
+  # external and internal URLs are the same, as on CDP.
+  epr-register-enrol-entra-stub:
+    image: defradigital/epr-register-enrol-entra-stub:${ENTRA_STUB:-latest}
+    environment:
+      - PORT=3010
+      - STUB_EXTERNAL_URL=http://epr-register-enrol-entra-stub:3010
+      - STUB_INTERNAL_URL=http://epr-register-enrol-entra-stub:3010
+      # The Admin UI's APP_BASE_URL: its client's registered callback.
+      - CALLBACK_ADMIN_URL=http://epr-register-enrol-admin:3000
+      - ENABLE_SECURE_CONTEXT=false
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://localhost:3010/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+        ]
+      interval: 5s
+      start_period: 5s
+      retries: 5
+
+  ################################################################################
+  # The service under test.
+  epr-register-enrol-admin:
+    image: defradigital/epr-register-enrol-admin:${ADMIN_UI:-latest}
+    env_file:
+      - ./docker/config/admin.env
+    depends_on:
+      redis:
+        condition: service_healthy
+      epr-register-enrol-entra-stub:
+        condition: service_healthy
+      epr-register-enrol-backend:
+        condition: service_healthy
+      epr-register-enrol-management-be:
+        condition: service_healthy
+    healthcheck:
+      test: ['CMD', 'curl', '-f', 'http://localhost:3000/health']
+      interval: 5s
+      start_period: 10s
+      retries: 5
 
 ################################################################################
-#
-# Add the services you want to test below.
-#
-################################################################################
-#  cdp-example-node-frontend:
-#    image: defradigital/cdp-example-node-frontend:${CDP_EXAMPLE_NODE_FRONTEND:-latest}
-#    env_file:
-#      - ./docker/config/defaults.env
-#      - ./docker/config/example-frontend.env
-#    environment:
-#      - PORT=3000
-#    depends_on:
-#      cdp-example-node-backend:
-#        condition: service_started
-#      redis:
-#        condition: service_healthy
-#    ports:
-#      - 3000:3000
-#    healthcheck:
-#      test: ["CMD", "curl", "http://localhost:3000/health"]
-#      interval: 3s
-#      start_period: 2s
-#      retries: 3
-
-################################################################################
-# cdp-example-node-backend:
-#   image: defradigital/cdp-example-node-backend:${CDP_EXAMPLE_NODE_BACKEND:-latest}
-#   env_file:
-#     - ./docker/config/defaults.env
-#     - ./docker/config/example-backend.env
-#   environment:
-#     - PORT=3001
-#   depends_on:
-#     mongodb:
-#       condition: service_healthy
-#   healthcheck:
-#     test: ["CMD", "curl", "http://localhost:3001/health"]
-#     interval: 3s
-#     start_period: 2s
-#     retries: 3
+# The mongodb service's replica set name (see its comment).
+configs:
+  mongod-replica-set:
+    content: |
+      replication:
+        replSetName: rs0

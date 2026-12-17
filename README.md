@@ -15,14 +15,19 @@ that:
   after a deploy;
 - a record opens: the first result of every record type whose search returns
   any, and the first work item;
-- a user with no role sees the "You do not have access" page.
+- a user with no role sees the "You do not have access" page;
+- the key pages have no serious or critical accessibility violations (RA-889):
+  axe checks the search page for every record type, the first record of every
+  record type whose search returns any, the first work item and the work items
+  page. Every violation it finds, at any impact, is listed in the Allure
+  report; a serious or critical one fails the test and the failure names it.
 
 It relies on no particular records existing: it opens whatever each search
 returns, skips a record type with none, and fails only if no record type
 returned any result at all.
 
-Every test carries the `@smoketest` tag. The suite was created in the CDP
-Portal from the
+Every test, the accessibility checks included, carries the `@smoketest` tag.
+The suite was created in the CDP Portal from the
 [CDP journey test template](https://github.com/DEFRA/cdp-node-journey-test-suite-template)
 and is modelled on the Waste Recording Admin UI's
 [smoke tests](https://github.com/DEFRA/epr-re-ex-admin-frontend-tests).
@@ -37,18 +42,19 @@ and is modelled on the Waste Recording Admin UI's
 
 ## Layout
 
-| Path                           | What it is                                                                                |
-| ------------------------------ | ----------------------------------------------------------------------------------------- |
-| `test/specs/smoketests.e2e.js` | The smoke tests                                                                           |
-| `test/page-objects/`           | One page object per Admin UI or Entra stub page, with its selectors                       |
-| `test/support/`                | The Entra stub users the suite signs in as, and signing in                                |
-| `cdp-environment.js`           | The CDP environments the suite runs in, and the Admin UI's URL in each                    |
-| `wdio.conf.js`                 | The CDP Portal run                                                                        |
-| `wdio.github.conf.js`          | The run against the compose stack                                                         |
-| `wdio.local.conf.js`           | The run against an Admin UI on `localhost:3000`, in a browser on your machine             |
-| `wdio.browserstack.conf.js`    | The CDP Portal run on BrowserStack (`npm run test:browserstack`)                          |
-| `compose.yml`, `docker/config` | The compose stack                                                                         |
-| `run-journey-tests/`           | The GitHub Action that starts the stack and runs the suite, used by this repo's workflows |
+| Path                              | What it is                                                                                                                        |
+| --------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `test/specs/smoketests.e2e.js`    | The smoke tests                                                                                                                   |
+| `test/specs/accessibility.e2e.js` | The accessibility checks, with `@axe-core/webdriverio`                                                                            |
+| `test/page-objects/`              | One page object per Admin UI or Entra stub page, with its selectors                                                               |
+| `test/support/`                   | The Entra stub users the suite signs in as, signing in, opening a search's first record, and the axe check with its Allure report |
+| `cdp-environment.js`              | The CDP environments the suite runs in, and the Admin UI's URL in each                                                            |
+| `wdio.conf.js`                    | The CDP Portal run                                                                                                                |
+| `wdio.github.conf.js`             | The run against the compose stack                                                                                                 |
+| `wdio.local.conf.js`              | The run against an Admin UI on `localhost:3000`, in a browser on your machine                                                     |
+| `wdio.browserstack.conf.js`       | The CDP Portal run on BrowserStack (`npm run test:browserstack`)                                                                  |
+| `compose.yml`, `docker/config`    | The compose stack                                                                                                                 |
+| `run-journey-tests/`              | The GitHub Action that starts the stack and runs the suite, used by this repo's workflows                                         |
 
 The search page's record types are listed in `test/page-objects/search.page.js`,
 as the Admin UI's `RECORD_TYPES` lists them. A test checks that the page offers

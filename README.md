@@ -35,6 +35,7 @@ and is modelled on the Waste Recording Admin UI's
 - [Layout](#layout)
 - [Requirements](#requirements)
 - [Running from the CDP Portal](#running-from-the-cdp-portal)
+  - [After each deploy to test](#after-each-deploy-to-test)
 - [Running against the compose stack](#running-against-the-compose-stack)
 - [Running against a local Admin UI](#running-against-a-local-admin-ui)
 - [On GitHub](#on-github)
@@ -84,6 +85,32 @@ A merge to `main` publishes a new image of the suite (`publish.yml`); the
 Portal runs the latest one. The Dockerfile's entrypoint runs `npm test` and
 publishes the Allure report to the Portal, and the run fails when any test
 does.
+
+### After each deploy to test
+
+The suite runs on its own after each Admin UI deploy to **test** (RA-890).
+When a deployment of epr-register-enrol-admin to test completes, the Portal
+starts a run of the suite against it, shown as started by "Auto test runner".
+A deployment that fails starts no run. No profile is needed: every test
+carries `@smoketest`, and the entrypoint's `npm test` runs them all. Runs
+against dev are started by hand.
+
+This is set in the Portal under Services > epr-register-enrol-admin >
+Automations > Test runs
+(`/services/epr-register-enrol-admin/automations/test-runs`), as an entry for
+the test suite `epr-register-enrol-admin-tests` in the environment `test`.
+
+A failing run in test posts to the Slack channel
+`#epr-register-enrol-team-alerts-non-prod`. This is set in the Portal under
+Test suites > epr-register-enrol-admin-tests > Notifications
+(`/test-suites/epr-register-enrol-admin-tests/notifications`), as a rule for
+the `testfailed` event, in the environment `test`, posting to that channel.
+
+Every run, started by hand or by a deploy, is listed on the suite's Portal
+page,
+<https://portal.cdp-int.defra.cloud/test-suites/epr-register-enrol-admin-tests>,
+and each run links its Allure report. The newest run there has the latest
+report.
 
 ## Running against the compose stack
 

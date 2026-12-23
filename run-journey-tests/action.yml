@@ -42,7 +42,9 @@ runs:
         HEAD_REF: ${{ github.head_ref }}
       run: |
         build() {
+          # Any further arguments go to docker buildx build.
           local repo="$1" output="$2"
+          shift 2
           # --exit-code: 0 when the branch exists, 2 when it doesn't. Anything
           # else (network, auth) is a failure, never "no branch": that would
           # run against the published image and pass against the wrong build.
@@ -54,7 +56,7 @@ runs:
             git clone --quiet --depth 1 --branch "$HEAD_REF" "https://github.com/DEFRA/${repo}.git" "build/${repo}"
             local tag
             tag=$(git -C "build/${repo}" rev-parse --short HEAD)
-            docker buildx build --load -t "defradigital/${repo}:${tag}" "build/${repo}"
+            docker buildx build --load "$@" -t "defradigital/${repo}:${tag}" "build/${repo}"
             echo "${output}=${tag}" >> "$GITHUB_OUTPUT"
             echo "::notice::Built ${repo} from its branch ${HEAD_REF}"
           elif [ "$status" -eq 2 ]; then
@@ -65,7 +67,11 @@ runs:
           fi
         }
         build epr-register-enrol-admin admin-ui
-        build epr-register-enrol-backend backend
+        # RA-941: SKIP_TESTS=true leaves the backend's unit tests out of the
+        # image build, where they took most of this job's time. The backend's
+        # own PR check (Run Pull Request Checks) runs them on its branches.
+        # Only the backend Dockerfile declares SKIP_TESTS.
+        build epr-register-enrol-backend backend --build-arg SKIP_TESTS=true
         build epr-register-enrol-management-be management-be
 
     - uses: actions/setup-node@v7
